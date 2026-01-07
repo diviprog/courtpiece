@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Court Piece - Play vs Bot</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Crimson+Pro:wght@400;600&display=swap');
+        
+        :root {
+            --bg: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-felt: #0f3d3e;
+            --border: #394867;
+            --text: #f0f0f0;
+            --text-muted: #9ba4b4;
+            --accent: #e94560;
+            --gold: #ffd700;
+            --green: #00d9a0;
+            --card-white: #faf8f5;
+            --card-shadow: rgba(0,0,0,0.5);
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Crimson Pro', Georgia, serif;
+            background: linear-gradient(135deg, var(--bg) 0%, #0f0f23 100%);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 30px;
+            background: rgba(0,0,0,0.3);
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .logo {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--gold);
+            letter-spacing: 2px;
+        }
+        
+        .logo span {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            font-weight: 400;
+            margin-left: 10px;
+        }
+        
+        .header-controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .btn {
+            background: linear-gradient(135deg, var(--accent) 0%, #c73e54 100%);
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-family: 'Crimson Pro', serif;
+            font-size: 1rem;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3);
+        }
+        
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(233, 69, 96, 0.4); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        .btn.secondary { 
+            background: transparent; 
+            border: 1px solid var(--border); 
+            box-shadow: none;
+            color: var(--text-muted);
+        }
+        .btn.secondary:hover { border-color: var(--text); color: var(--text); }
+        
+        /* Main game layout */
+        .game-container {
+            display: flex;
+            height: calc(100vh - 70px);
+        }
+        
+        .table-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+        
+        /* Card table */
+        .card-table {
+            flex: 1;
+            background: radial-gradient(ellipse at center, #1a5f5f 0%, #0f3d3e 70%, #0a2929 100%);
+            border-radius: 20px;
+            border: 8px solid #2d2d44;
+            box-shadow: 
+                inset 0 0 100px rgba(0,0,0,0.5),
+                0 10px 50px rgba(0,0,0,0.5);
+            position: relative;
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        /* Player positions */
+        .player-position {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        
+        .player-position.north { top: 15px; left: 50%; transform: translateX(-50%); }
+        .player-position.east { right: 15px; top: 50%; transform: translateY(-50%); }
+        .player-position.west { left: 15px; top: 50%; transform: translateY(-50%); }
+        .player-position.south { bottom: 15px; left: 50%; transform: translateX(-50%); }
+        
+        .player-label {
+            background: rgba(0,0,0,0.6);
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .player-label.current {
+            background: var(--accent);
+            animation: pulse 1.5s infinite;
+        }
+        
+        .player-label.partner { border: 1px solid var(--green); }
+        .player-label .badge { font-size: 0.65rem; opacity: 0.7; }
+        
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(233, 69, 96, 0.4); }
+            50% { box-shadow: 0 0 0 10px rgba(233, 69, 96, 0); }
+        }
+        
+        /* Hidden opponent cards */
+        .hidden-cards {
+            display: flex;
+            gap: -15px;
+        }
+        
+        .hidden-card {
+            width: 35px;
+            height: 50px;
+            background: linear-gradient(135deg, #c0392b 0%, #8e1f1f 100%);
+            border-radius: 4px;
+            margin-left: -15px;
+            box-shadow: 1px 2px 5px var(--card-shadow);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .hidden-card:first-child { margin-left: 0; }
+        
+        .hidden-cards.horizontal {
+            flex-direction: column;
+            gap: 0;
+        }
+        
+        .hidden-cards.horizontal .hidden-card {
+            margin-left: 0;
+            margin-top: -35px;
+            width: 50px;
+            height: 35px;
+        }
+        
+        .hidden-cards.horizontal .hidden-card:first-child { margin-top: 0; }
+        
+        /* Center trick area */
+        .trick-center {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: grid;
+            grid-template-areas:
+                ". north ."
+                "west center east"
+                ". south .";
+            grid-template-columns: 80px 80px 80px;
+            grid-template-rows: 100px 50px 100px;
+            align-items: center;
+            justify-items: center;
+        }
+        
+        .trick-card-slot {
+            width: 60px;
+            height: 84px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .trick-card-slot.north { grid-area: north; }
+        .trick-card-slot.south { grid-area: south; }
+        .trick-card-slot.east { grid-area: east; }
+        .trick-card-slot.west { grid-area: west; }
+        
+        .trick-card {
+            width: 60px;
+            height: 84px;
+            background: var(--card-white);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            box-shadow: 2px 4px 10px var(--card-shadow);
+            animation: cardPlay 0.3s ease-out;
+        }
+        
+        @keyframes cardPlay {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        
+        .trick-card .rank { font-size: 1.5rem; line-height: 1; }
+        .trick-card .suit { font-size: 1.2rem; }
+        .trick-card.red { color: #c0392b; }
+        .trick-card.black { color: #2c3e50; }
+        
+        .trick-card.empty {
+            background: rgba(255,255,255,0.1);
+            border: 2px dashed rgba(255,255,255,0.2);
+            box-shadow: none;
+        }
+        
+        .led-badge {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            background: var(--gold);
+            color: black;
+            font-size: 0.6rem;
+            padding: 2px 5px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        
+        /* Your hand (bottom) */
+        .your-hand {
+            padding: 15px 30px;
+            background: rgba(0,0,0,0.3);
+            border-top: 1px solid var(--border);
+        }
+        
+        .hand-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .hand-cards {
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .playable-card {
+            width: 70px;
+            height: 100px;
+            background: var(--card-white);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 10px var(--card-shadow);
+            position: relative;
+        }
+        
+        .playable-card .rank { font-size: 1.8rem; line-height: 1; }
+        .playable-card .suit { font-size: 1.4rem; }
+        .playable-card.red { color: #c0392b; }
+        .playable-card.black { color: #2c3e50; }
+        
+        .playable-card:hover:not(.disabled) {
+            transform: translateY(-15px);
+            box-shadow: 0 15px 30px var(--card-shadow);
+        }
+        
+        .playable-card.legal {
+            border: 3px solid var(--green);
+        }
+        
+        .playable-card.disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: var(--bg-card);
+            border-left: 1px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .panel {
+            background: rgba(0,0,0,0.2);
+            border-radius: 8px;
+            padding: 15px;
+        }
+        
+        .panel-title {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .panel-title::before {
+            content: '';
+            width: 3px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 2px;
+        }
+        
+        /* Game info */
+        .game-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .info-box {
+            background: rgba(255,255,255,0.05);
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        
+        .info-box .label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        .info-box .value {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+        
+        .trump-spades, .trump-clubs { color: #ccc; }
+        .trump-hearts, .trump-diamonds { color: #e74c3c; }
+        
+        /* Scores */
+        .scores {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .score-card {
+            flex: 1;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .score-card.you {
+            background: linear-gradient(135deg, rgba(0, 217, 160, 0.2) 0%, rgba(0, 150, 100, 0.1) 100%);
+            border: 1px solid var(--green);
+        }
+        
+        .score-card.opponent {
+            background: linear-gradient(135deg, rgba(233, 69, 96, 0.2) 0%, rgba(180, 50, 70, 0.1) 100%);
+            border: 1px solid var(--accent);
+        }
+        
+        .score-card .team { font-size: 0.75rem; color: var(--text-muted); }
+        .score-card .tricks { font-size: 2.5rem; font-weight: 700; }
+        .score-card.you .tricks { color: var(--green); }
+        .score-card.opponent .tricks { color: var(--accent); }
+        
+        /* History log */
+        .log-panel {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .log-entries {
+            flex: 1;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+        
+        .log-entry {
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+            gap: 8px;
+        }
+        
+        .log-entry .player { color: var(--text-muted); min-width: 50px; }
+        .log-entry .card { font-weight: 600; }
+        .log-entry.trick-win { 
+            background: rgba(0, 217, 160, 0.1);
+            padding: 8px;
+            border-radius: 4px;
+            margin: 5px 0;
+            color: var(--green);
+        }
+        
+        /* Status message */
+        .status-bar {
+            background: rgba(0,0,0,0.4);
+            padding: 10px 20px;
+            text-align: center;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        
+        .status-bar.your-turn {
+            background: linear-gradient(90deg, rgba(0, 217, 160, 0.2) 0%, rgba(0, 217, 160, 0.1) 50%, rgba(0, 217, 160, 0.2) 100%);
+            color: var(--green);
+            font-weight: 600;
+        }
+        
+        /* Winner overlay */
+        .winner-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .winner-modal {
+            background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg) 100%);
+            padding: 50px;
+            border-radius: 16px;
+            text-align: center;
+            border: 2px solid var(--gold);
+            box-shadow: 0 0 100px rgba(255, 215, 0, 0.2);
+        }
+        
+        .winner-modal.lost { border-color: var(--accent); box-shadow: 0 0 100px rgba(233, 69, 96, 0.2); }
+        
+        .winner-modal h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.5rem;
+            margin-bottom: 20px;
+        }
+        
+        .winner-modal.won h2 { color: var(--gold); }
+        .winner-modal.lost h2 { color: var(--accent); }
+        
+        .winner-modal p {
+            color: var(--text-muted);
+            margin-bottom: 30px;
+            font-size: 1.1rem;
+        }
+        
+        .hidden { display: none !important; }
+        
+        /* Trump selection modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .trump-modal {
+            background: var(--bg-card);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            border: 2px solid var(--gold);
+        }
+        
+        .trump-modal h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.5rem;
+            color: var(--gold);
+            margin-bottom: 20px;
+        }
+        
+        .trump-options {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 25px;
+        }
+        
+        .trump-btn {
+            width: 80px;
+            height: 100px;
+            background: var(--card-white);
+            border: 3px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 3rem;
+            transition: all 0.2s;
+        }
+        
+        .trump-btn:hover {
+            transform: translateY(-5px);
+            border-color: var(--gold);
+        }
+        
+        .trump-btn.red { color: #c0392b; }
+        .trump-btn.black { color: #2c3e50; }
+        
+        .hand-preview {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            flex-wrap: wrap;
+            max-width: 400px;
+            margin: 0 auto 20px;
+        }
+        
+        .preview-card {
+            width: 45px;
+            height: 65px;
+            background: var(--card-white);
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+        
+        .preview-card.red { color: #c0392b; }
+        .preview-card.black { color: #2c3e50; }
+        
+        /* Bot thinking indicator */
+        .bot-thinking {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+        }
+        
+        .thinking-dots span {
+            width: 6px;
+            height: 6px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            display: inline-block;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        
+        .thinking-dots span:nth-child(1) { animation-delay: -0.32s; }
+        .thinking-dots span:nth-child(2) { animation-delay: -0.16s; }
+        
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">COURT PIECE <span>vs DQN Bot</span></div>
+        <div class="header-controls">
+            <button class="btn secondary" onclick="newGame()">New Game</button>
+        </div>
+    </div>
+    
+    <div class="game-container">
+        <div class="table-area">
+            <div class="status-bar" id="statusBar">Click "New Game" to start playing</div>
+            
+            <div class="card-table">
+                <!-- North (Bot Partner) -->
+                <div class="player-position north">
+                    <div class="player-label partner" id="northLabel">
+                        <span>North (Partner)</span>
+                        <span class="badge">BOT</span>
+                    </div>
+                    <div class="hidden-cards" id="northCards"></div>
+                </div>
+                
+                <!-- East (Bot Opponent) -->
+                <div class="player-position east">
+                    <div class="player-label" id="eastLabel">
+                        <span>East</span>
+                        <span class="badge">BOT</span>
+                    </div>
+                    <div class="hidden-cards horizontal" id="eastCards"></div>
+                </div>
+                
+                <!-- West (Bot Opponent) -->
+                <div class="player-position west">
+                    <div class="player-label" id="westLabel">
+                        <span>West</span>
+                        <span class="badge">BOT</span>
+                    </div>
+                    <div class="hidden-cards horizontal" id="westCards"></div>
+                </div>
+                
+                <!-- Trick area -->
+                <div class="trick-center">
+                    <div class="trick-card-slot north" id="trickNorth"></div>
+                    <div class="trick-card-slot east" id="trickEast"></div>
+                    <div class="trick-card-slot west" id="trickWest"></div>
+                    <div class="trick-card-slot south" id="trickSouth"></div>
+                </div>
+            </div>
+            
+            <!-- Your hand -->
+            <div class="your-hand">
+                <div class="hand-label">
+                    <span>Your Hand (South)</span>
+                    <span id="cardsLeft">13 cards</span>
+                </div>
+                <div class="hand-cards" id="yourHand"></div>
+            </div>
+        </div>
+        
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="panel">
+                <div class="panel-title">Game Info</div>
+                <div class="game-info">
+                    <div class="info-box">
+                        <div class="label">Trump</div>
+                        <div class="value" id="trumpDisplay">—</div>
+                    </div>
+                    <div class="info-box">
+                        <div class="label">Trick #</div>
+                        <div class="value" id="trickNum">1</div>
+                    </div>
+                    <div class="info-box">
+                        <div class="label">Led Suit</div>
+                        <div class="value" id="ledSuit">—</div>
+                    </div>
+                    <div class="info-box">
+                        <div class="label">Current</div>
+                        <div class="value" id="currentPlayer">—</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <div class="panel-title">Score (First to 7)</div>
+                <div class="scores">
+                    <div class="score-card you">
+                        <div class="team">You & North</div>
+                        <div class="tricks" id="yourScore">0</div>
+                    </div>
+                    <div class="score-card opponent">
+                        <div class="team">East & West</div>
+                        <div class="tricks" id="opponentScore">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="panel log-panel">
+                <div class="panel-title">Play History</div>
+                <div class="log-entries" id="playLog"></div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Winner overlay -->
+    <div class="winner-overlay hidden" id="winnerOverlay">
+        <div class="winner-modal" id="winnerModal">
+            <h2 id="winnerText">🏆 You Win!</h2>
+            <p id="finalScore">Final Score: 7 - 5</p>
+            <button class="btn" onclick="newGame()">Play Again</button>
+        </div>
+    </div>
+    
+    <!-- Trump selection modal -->
+    <div class="modal-overlay hidden" id="trumpModal">
+        <div class="trump-modal">
+            <h3>Choose Trump Suit</h3>
+            <p style="color: var(--text-muted); margin-bottom: 15px;">Your hand:</p>
+            <div class="hand-preview" id="trumpHandPreview"></div>
+            <div class="trump-options">
+                <button class="trump-btn black" onclick="selectTrump('SPADES')">♠</button>
+                <button class="trump-btn red" onclick="selectTrump('HEARTS')">♥</button>
+                <button class="trump-btn red" onclick="selectTrump('DIAMONDS')">♦</button>
+                <button class="trump-btn black" onclick="selectTrump('CLUBS')">♣</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let gameId = null;
+        let gameState = null;
+        let isYourTurn = false;
+        let waitingForBot = false;
+        
+        const suitSymbols = { SPADES: '♠', HEARTS: '♥', DIAMONDS: '♦', CLUBS: '♣' };
+        const suitColors = { SPADES: 'black', CLUBS: 'black', HEARTS: 'red', DIAMONDS: 'red' };
+        const rankOrder = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+        
+        function sortCards(cards) {
+            const suitOrder = ['SPADES', 'HEARTS', 'DIAMONDS', 'CLUBS'];
+            return [...cards].sort((a, b) => {
+                const suitDiff = suitOrder.indexOf(a.suit) - suitOrder.indexOf(b.suit);
+                if (suitDiff !== 0) return suitDiff;
+                return rankOrder.indexOf(a.rank) - rankOrder.indexOf(b.rank);
+            });
+        }
+        
+        function parseCard(symbol) {
+            const suitChar = symbol.slice(-1);
+            const rank = symbol.slice(0, -1);
+            const suitMap = {'♠': 'SPADES', '♥': 'HEARTS', '♦': 'DIAMONDS', '♣': 'CLUBS'};
+            return { rank, suit: suitMap[suitChar], symbol };
+        }
+        
+        function renderHiddenCards(count, horizontal = false) {
+            return Array(count).fill('<div class="hidden-card"></div>').join('');
+        }
+        
+        function renderTrickCard(card, isLeader = false) {
+            if (!card) {
+                return '<div class="trick-card empty"></div>';
+            }
+            const parsed = typeof card === 'string' ? parseCard(card) : parseCard(card.card);
+            const color = suitColors[parsed.suit];
+            const ledBadge = isLeader ? '<div class="led-badge">LED</div>' : '';
+            return `<div class="trick-card ${color}" style="position: relative;">
+                ${ledBadge}
+                <span class="rank">${parsed.rank}</span>
+                <span class="suit">${suitSymbols[parsed.suit]}</span>
+            </div>`;
+        }
+        
+        function renderPlayableCard(card, isLegal) {
+            const rank = card.symbol.slice(0, -1);
+            const suitChar = card.symbol.slice(-1);
+            const suitMap = {'♠': 'SPADES', '♥': 'HEARTS', '♦': 'DIAMONDS', '♣': 'CLUBS'};
+            const suit = suitMap[suitChar];
+            const color = suitColors[suit];
+            const legalClass = isLegal ? 'legal' : 'disabled';
+            
+            return `<div class="playable-card ${color} ${legalClass}" 
+                        data-index="${card.index}" 
+                        onclick="playCard(${card.index}, ${isLegal})">
+                <span class="rank">${rank}</span>
+                <span class="suit">${suitSymbols[suit]}</span>
+            </div>`;
+        }
+        
+        function updateDisplay() {
+            if (!gameState) return;
+            
+            // Trump
+            const trumpEl = document.getElementById('trumpDisplay');
+            if (gameState.trump_suit) {
+                trumpEl.innerHTML = `<span class="trump-${gameState.trump_suit.toLowerCase()}">${suitSymbols[gameState.trump_suit]}</span>`;
+            }
+            
+            // Led suit
+            const ledEl = document.getElementById('ledSuit');
+            if (gameState.current_trick && gameState.current_trick.cards.length > 0) {
+                const ledSuit = gameState.current_trick.cards[0].suit;
+                ledEl.innerHTML = `<span class="trump-${ledSuit.toLowerCase()}">${suitSymbols[ledSuit]}</span>`;
+            } else {
+                ledEl.textContent = '—';
+            }
+            
+            // Current player
+            document.getElementById('currentPlayer').textContent = 
+                gameState.current_player === 'SOUTH' ? 'YOU' : gameState.current_player || '—';
+            
+            // Trick number
+            document.getElementById('trickNum').textContent = gameState.trick_history.length + 1;
+            
+            // Scores
+            document.getElementById('yourScore').textContent = gameState.tricks_won.NS;
+            document.getElementById('opponentScore').textContent = gameState.tricks_won.EW;
+            
+            // Hidden cards for opponents
+            ['NORTH', 'EAST', 'WEST'].forEach(player => {
+                const count = gameState.hands[player].length;
+                const el = document.getElementById(player.toLowerCase() + 'Cards');
+                const horizontal = player === 'EAST' || player === 'WEST';
+                el.innerHTML = renderHiddenCards(count, horizontal);
+            });
+            
+            // Your hand
+            const legalIndices = new Set(gameState.legal_actions.map(a => a.index));
+            const yourCards = gameState.hands.SOUTH.map(c => ({
+                ...c,
+                rank: c.symbol.slice(0, -1),
+                suit: c.suit
+            }));
+            const sorted = sortCards(yourCards);
+            document.getElementById('yourHand').innerHTML = sorted.map(c => 
+                renderPlayableCard(c, legalIndices.has(c.index))
+            ).join('');
+            document.getElementById('cardsLeft').textContent = `${yourCards.length} cards`;
+            
+            // Trick area
+            const players = ['NORTH', 'EAST', 'SOUTH', 'WEST'];
+            players.forEach(p => {
+                const slot = document.getElementById('trick' + p.charAt(0) + p.slice(1).toLowerCase());
+                const cardData = gameState.current_trick?.cards.find(c => c.player === p);
+                const isLeader = gameState.current_trick?.cards[0]?.player === p;
+                slot.innerHTML = renderTrickCard(cardData, isLeader);
+            });
+            
+            // Player labels - highlight current
+            players.forEach(p => {
+                const label = document.getElementById(p.toLowerCase() + 'Label');
+                if (label) {
+                    label.classList.toggle('current', gameState.current_player === p);
+                }
+            });
+            
+            // Status bar
+            const statusBar = document.getElementById('statusBar');
+            isYourTurn = gameState.current_player === 'SOUTH' && !gameState.is_complete;
+            
+            if (gameState.is_complete) {
+                statusBar.textContent = 'Game Over!';
+                statusBar.className = 'status-bar';
+            } else if (isYourTurn) {
+                statusBar.textContent = '🎯 Your turn! Click a card to play.';
+                statusBar.className = 'status-bar your-turn';
+            } else if (waitingForBot) {
+                statusBar.innerHTML = '<span class="bot-thinking">Bot is thinking<span class="thinking-dots"><span></span><span></span><span></span></span></span>';
+                statusBar.className = 'status-bar';
+            } else {
+                statusBar.textContent = `Waiting for ${gameState.current_player}...`;
+                statusBar.className = 'status-bar';
+            }
+            
+            // Winner overlay
+            if (gameState.is_complete) {
+                const overlay = document.getElementById('winnerOverlay');
+                const modal = document.getElementById('winnerModal');
+                const yourTeamWon = gameState.tricks_won.NS >= 7;
+                
+                overlay.classList.remove('hidden');
+                modal.className = yourTeamWon ? 'winner-modal won' : 'winner-modal lost';
+                document.getElementById('winnerText').textContent = yourTeamWon ? '🏆 You Win!' : '😢 You Lose';
+                document.getElementById('finalScore').textContent = 
+                    `Final Score: ${gameState.tricks_won.NS} - ${gameState.tricks_won.EW}`;
+            }
+        }
+        
+        function addLog(message, isWin = false) {
+            const log = document.getElementById('playLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry' + (isWin ? ' trick-win' : '');
+            entry.innerHTML = message;
+            log.insertBefore(entry, log.firstChild);
+        }
+        
+        async function newGame() {
+            document.getElementById('winnerOverlay').classList.add('hidden');
+            document.getElementById('playLog').innerHTML = '';
+            
+            const response = await fetch('/api/play/new_game', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+            });
+            
+            const data = await response.json();
+            gameState = data.state;
+            gameId = gameState.game_id;
+            
+            // Check if we need to select trump
+            if (data.needs_trump_selection) {
+                showTrumpSelection();
+            } else {
+                addLog(`Trump: ${suitSymbols[gameState.trump_suit]} (chosen by ${gameState.trump_selector})`);
+                updateDisplay();
+                
+                // If it's not our turn, let bots play
+                if (gameState.current_player !== 'SOUTH') {
+                    setTimeout(botPlay, 500);
+                }
+            }
+        }
+        
+        function showTrumpSelection() {
+            const modal = document.getElementById('trumpModal');
+            const preview = document.getElementById('trumpHandPreview');
+            
+            // Show hand preview
+            const cards = gameState.hands.SOUTH.map(c => {
+                const rank = c.symbol.slice(0, -1);
+                const suitChar = c.symbol.slice(-1);
+                const suitMap = {'♠': 'SPADES', '♥': 'HEARTS', '♦': 'DIAMONDS', '♣': 'CLUBS'};
+                return { rank, suit: suitMap[suitChar], symbol: c.symbol };
+            });
+            
+            const sorted = sortCards(cards);
+            preview.innerHTML = sorted.map(c => `
+                <div class="preview-card ${suitColors[c.suit]}">
+                    <span>${c.rank}</span>
+                    <span>${suitSymbols[c.suit]}</span>
+                </div>
+            `).join('');
+            
+            modal.classList.remove('hidden');
+        }
+        
+        async function selectTrump(suit) {
+            document.getElementById('trumpModal').classList.add('hidden');
+            
+            const response = await fetch('/api/play/select_trump', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ game_id: gameId, suit: suit })
+            });
+            
+            gameState = await response.json();
+            addLog(`You selected trump: ${suitSymbols[suit]}`);
+            updateDisplay();
+            
+            // If it's not our turn, let bots play
+            if (gameState.current_player !== 'SOUTH') {
+                setTimeout(botPlay, 500);
+            }
+        }
+        
+        async function playCard(cardIndex, isLegal) {
+            if (!isLegal || !isYourTurn || waitingForBot) return;
+            
+            const prevTricks = gameState.trick_history.length;
+            
+            const response = await fetch('/api/play/play_card', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ game_id: gameId, card_index: cardIndex, player: 'SOUTH' })
+            });
+            
+            gameState = await response.json();
+            
+            // Find card played
+            const card = document.querySelector(`[data-index="${cardIndex}"]`);
+            const cardSymbol = card ? card.querySelector('.rank').textContent + 
+                (card.classList.contains('red') ? '♥' : '♠') : '?';
+            
+            addLog(`<span class="player">You</span> <span class="card">${cardSymbol}</span>`);
+            
+            // Check trick complete
+            if (gameState.trick_history.length > prevTricks) {
+                const lastTrick = gameState.trick_history[gameState.trick_history.length - 1];
+                const winnerName = lastTrick.winner === 'SOUTH' ? 'You' : lastTrick.winner;
+                addLog(`→ ${winnerName} wins trick #${gameState.trick_history.length}`, true);
+            }
+            
+            updateDisplay();
+            
+            // Let bots play if not our turn and game not complete
+            if (!gameState.is_complete && gameState.current_player !== 'SOUTH') {
+                setTimeout(botPlay, 800);
+            }
+        }
+        
+        async function botPlay() {
+            if (gameState.is_complete || gameState.current_player === 'SOUTH') {
+                waitingForBot = false;
+                updateDisplay();
+                return;
+            }
+            
+            waitingForBot = true;
+            updateDisplay();
+            
+            const prevTricks = gameState.trick_history.length;
+            const currentBot = gameState.current_player;
+            
+            const response = await fetch('/api/play/bot_move', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ game_id: gameId })
+            });
+            
+            const data = await response.json();
+            gameState = data.state;
+            
+            // Log the move
+            if (data.card_played) {
+                addLog(`<span class="player">${currentBot}</span> <span class="card">${data.card_played}</span>`);
+            }
+            
+            // Check trick complete
+            if (gameState.trick_history.length > prevTricks) {
+                const lastTrick = gameState.trick_history[gameState.trick_history.length - 1];
+                const winnerName = lastTrick.winner === 'SOUTH' ? 'You' : lastTrick.winner;
+                addLog(`→ ${winnerName} wins trick #${gameState.trick_history.length}`, true);
+            }
+            
+            waitingForBot = false;
+            updateDisplay();
+            
+            // Continue with bots if still not our turn
+            if (!gameState.is_complete && gameState.current_player !== 'SOUTH') {
+                setTimeout(botPlay, 600);
+            }
+        }
+        
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyN' && !e.ctrlKey && !e.metaKey) {
+                newGame();
+            }
+        });
+    </script>
+</body>
+</html>
+

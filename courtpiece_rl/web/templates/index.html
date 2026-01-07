@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Court Piece - Rule Verification</title>
+    <style>
+        :root {
+            --bg: #0d1117;
+            --bg-card: #161b22;
+            --border: #30363d;
+            --text: #e6edf3;
+            --text-muted: #8b949e;
+            --accent: #58a6ff;
+            --green: #3fb950;
+            --red: #f85149;
+            --gold: #d29922;
+        }
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 20px;
+            line-height: 1.5;
+        }
+        
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        h1 { font-size: 1.5rem; }
+        h1 span { color: var(--text-muted); font-weight: normal; font-size: 0.9rem; }
+        
+        .controls {
+            display: flex;
+            gap: 10px;
+        }
+        
+        button {
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        
+        button:hover { opacity: 0.9; }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+        button.secondary { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); }
+        
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+        
+        .game-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+        }
+        
+        .section-title {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .info-row {
+            display: flex;
+            gap: 30px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: var(--bg);
+            border-radius: 6px;
+        }
+        
+        .info-item label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+        
+        .info-item .value {
+            font-size: 1.2rem;
+            font-weight: bold;
+        }
+        
+        .trump-spades, .trump-clubs { color: #ccc; }
+        .trump-hearts, .trump-diamonds { color: var(--red); }
+        
+        /* Hands display - overlapping cards */
+        .hands-container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .player-hand {
+            background: var(--bg);
+            border-radius: 6px;
+            padding: 12px;
+        }
+        
+        .player-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .player-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .player-name.current {
+            color: var(--green);
+        }
+        
+        .player-name.current::before {
+            content: "▶ ";
+        }
+        
+        .partnership-badge {
+            font-size: 0.7rem;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: var(--border);
+        }
+        
+        .partnership-ns { background: #1f4068; }
+        .partnership-ew { background: #4a1942; }
+        
+        /* Overlapping cards */
+        .card-row {
+            display: flex;
+            height: 55px;
+            position: relative;
+        }
+        
+        .mini-card {
+            width: 32px;
+            height: 48px;
+            background: white;
+            border-radius: 4px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 3px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            flex-shrink: 0;
+            margin-right: -18px;
+            box-shadow: 1px 0 3px rgba(0,0,0,0.3);
+            position: relative;
+            transition: transform 0.15s, z-index 0s;
+        }
+        
+        .mini-card:hover {
+            transform: translateY(-8px);
+            z-index: 100 !important;
+        }
+        
+        .mini-card:last-child { margin-right: 0; }
+        
+        .mini-card .rank { font-size: 0.85rem; line-height: 1; }
+        .mini-card .suit { font-size: 0.7rem; line-height: 1; }
+        
+        .mini-card.red { color: var(--red); }
+        .mini-card.black { color: #333; }
+        .mini-card.played { opacity: 0.3; }
+        
+        /* Current trick area */
+        .trick-area {
+            background: #1a3d20;
+            border-radius: 8px;
+            padding: 20px;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+        
+        .trick-label {
+            color: rgba(255,255,255,0.6);
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+        }
+        
+        .trick-cards {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+        
+        .trick-card-slot {
+            text-align: center;
+        }
+        
+        .trick-card-slot .player-label {
+            font-size: 0.7rem;
+            color: rgba(255,255,255,0.5);
+            margin-bottom: 5px;
+        }
+        
+        .trick-card {
+            width: 50px;
+            height: 70px;
+            background: white;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .trick-card.empty {
+            background: rgba(255,255,255,0.1);
+            border: 2px dashed rgba(255,255,255,0.3);
+        }
+        
+        .trick-card .rank { font-size: 1.1rem; }
+        .trick-card .suit { font-size: 0.9rem; }
+        .trick-card.red { color: var(--red); }
+        .trick-card.black { color: #333; }
+        
+        /* Sidebar */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        .score-display {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .score-box {
+            background: var(--bg);
+            padding: 15px;
+            border-radius: 6px;
+            text-align: center;
+        }
+        
+        .score-box.ns { border-left: 3px solid #1f4068; }
+        .score-box.ew { border-left: 3px solid #4a1942; }
+        
+        .score-box .label { font-size: 0.75rem; color: var(--text-muted); }
+        .score-box .score { font-size: 2rem; font-weight: bold; }
+        
+        /* Log/History */
+        .log-container {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 400px;
+        }
+        
+        .log-entry {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.85rem;
+        }
+        
+        .log-entry.trick-complete {
+            background: rgba(63, 185, 80, 0.1);
+        }
+        
+        .log-entry .step-num {
+            color: var(--text-muted);
+            margin-right: 8px;
+        }
+        
+        .log-entry .winner {
+            color: var(--green);
+            font-weight: 600;
+        }
+        
+        /* Winner overlay */
+        .winner-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        
+        .winner-modal {
+            background: var(--bg-card);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            border: 2px solid var(--gold);
+        }
+        
+        .winner-modal h2 { color: var(--gold); margin-bottom: 15px; }
+        .winner-modal p { margin-bottom: 20px; color: var(--text-muted); }
+        
+        .hidden { display: none !important; }
+        
+        .led-indicator {
+            font-size: 0.65rem;
+            color: var(--gold);
+            margin-left: 5px;
+        }
+        
+        .rules-check {
+            font-size: 0.8rem;
+            padding: 10px;
+            background: var(--bg);
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        
+        .rules-check.valid { border-left: 3px solid var(--green); }
+        .rules-check.invalid { border-left: 3px solid var(--red); }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Court Piece <span>— Rule Verification (Random Agents)</span></h1>
+        <div class="controls">
+            <button onclick="newGame()" class="secondary">New Game</button>
+            <button onclick="nextStep()" id="btnNext">Next Card →</button>
+        </div>
+    </div>
+    
+    <div class="main-grid">
+        <div class="game-area">
+            <div class="game-section">
+                <div class="info-row">
+                    <div class="info-item">
+                        <label>Trump</label>
+                        <div class="value" id="trumpDisplay">—</div>
+                    </div>
+                    <div class="info-item">
+                        <label>Led Suit</label>
+                        <div class="value" id="ledSuit">—</div>
+                    </div>
+                    <div class="info-item">
+                        <label>Current Player</label>
+                        <div class="value" id="currentPlayer">—</div>
+                    </div>
+                    <div class="info-item">
+                        <label>Trick #</label>
+                        <div class="value" id="trickNum">1</div>
+                    </div>
+                </div>
+                
+                <div class="section-title">HANDS (hover to see full card)</div>
+                <div class="hands-container">
+                    <div class="player-hand">
+                        <div class="player-header">
+                            <span class="player-name" id="northName">North</span>
+                            <span class="partnership-badge partnership-ns">NS</span>
+                        </div>
+                        <div class="card-row" id="northHand"></div>
+                    </div>
+                    <div class="player-hand">
+                        <div class="player-header">
+                            <span class="player-name" id="eastName">East</span>
+                            <span class="partnership-badge partnership-ew">EW</span>
+                        </div>
+                        <div class="card-row" id="eastHand"></div>
+                    </div>
+                    <div class="player-hand">
+                        <div class="player-header">
+                            <span class="player-name" id="southName">South</span>
+                            <span class="partnership-badge partnership-ns">NS</span>
+                        </div>
+                        <div class="card-row" id="southHand"></div>
+                    </div>
+                    <div class="player-hand">
+                        <div class="player-header">
+                            <span class="player-name" id="westName">West</span>
+                            <span class="partnership-badge partnership-ew">EW</span>
+                        </div>
+                        <div class="card-row" id="westHand"></div>
+                    </div>
+                </div>
+                
+                <div class="trick-area">
+                    <div class="trick-label">Current Trick</div>
+                    <div class="trick-cards" id="trickCards">
+                        <!-- Cards played in current trick -->
+                    </div>
+                </div>
+                
+                <div class="rules-check valid" id="rulesCheck">
+                    ✓ Waiting for game to start...
+                </div>
+            </div>
+        </div>
+        
+        <div class="sidebar">
+            <div class="game-section">
+                <div class="section-title">SCORE</div>
+                <div class="score-display">
+                    <div class="score-box ns">
+                        <div class="label">North-South</div>
+                        <div class="score" id="nsScore">0</div>
+                    </div>
+                    <div class="score-box ew">
+                        <div class="label">East-West</div>
+                        <div class="score" id="ewScore">0</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="game-section" style="flex: 1;">
+                <div class="section-title">PLAY LOG</div>
+                <div class="log-container" id="playLog">
+                    <div class="log-entry">Click "New Game" to start</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="winner-overlay hidden" id="winnerOverlay">
+        <div class="winner-modal">
+            <h2 id="winnerText">🏆 Winner!</h2>
+            <p id="finalScore">Final Score</p>
+            <button onclick="newGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        let gameId = null;
+        let gameState = null;
+        let stepCount = 0;
+        let playedCards = new Set();
+        
+        const suitSymbols = { SPADES: '♠', HEARTS: '♥', DIAMONDS: '♦', CLUBS: '♣' };
+        const suitColors = { SPADES: 'black', CLUBS: 'black', HEARTS: 'red', DIAMONDS: 'red' };
+        const rankOrder = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+        
+        function parseCard(symbol) {
+            // Parse "A♠" into {rank: "A", suit: "SPADES"}
+            const suitChar = symbol.slice(-1);
+            const rank = symbol.slice(0, -1);
+            const suitMap = {'♠': 'SPADES', '♥': 'HEARTS', '♦': 'DIAMONDS', '♣': 'CLUBS'};
+            return { rank, suit: suitMap[suitChar], symbol };
+        }
+        
+        function renderMiniCard(card, isPlayed = false) {
+            const color = suitColors[card.suit];
+            const playedClass = isPlayed ? 'played' : '';
+            return `<div class="mini-card ${color} ${playedClass}" title="${card.symbol}">
+                <span class="rank">${card.rank}</span>
+                <span class="suit">${suitSymbols[card.suit]}</span>
+            </div>`;
+        }
+        
+        function renderTrickCard(card, playerName, isLeader) {
+            if (!card) {
+                return `<div class="trick-card-slot">
+                    <div class="player-label">${playerName}</div>
+                    <div class="trick-card empty"></div>
+                </div>`;
+            }
+            const parsed = parseCard(card.card || card);
+            const color = suitColors[parsed.suit];
+            const ledMark = isLeader ? '<span class="led-indicator">LED</span>' : '';
+            return `<div class="trick-card-slot">
+                <div class="player-label">${playerName}${ledMark}</div>
+                <div class="trick-card ${color}">
+                    <span class="rank">${parsed.rank}</span>
+                    <span class="suit">${suitSymbols[parsed.suit]}</span>
+                </div>
+            </div>`;
+        }
+        
+        function sortCards(cards) {
+            // Sort by suit then rank
+            const suitOrder = ['SPADES', 'HEARTS', 'DIAMONDS', 'CLUBS'];
+            return [...cards].sort((a, b) => {
+                const suitDiff = suitOrder.indexOf(a.suit) - suitOrder.indexOf(b.suit);
+                if (suitDiff !== 0) return suitDiff;
+                return rankOrder.indexOf(a.rank) - rankOrder.indexOf(b.rank);
+            });
+        }
+        
+        function updateDisplay() {
+            if (!gameState) return;
+            
+            // Trump
+            const trumpEl = document.getElementById('trumpDisplay');
+            if (gameState.trump_suit) {
+                trumpEl.innerHTML = `<span class="trump-${gameState.trump_suit.toLowerCase()}">${suitSymbols[gameState.trump_suit]}</span>`;
+            }
+            
+            // Led suit
+            const ledEl = document.getElementById('ledSuit');
+            if (gameState.current_trick && gameState.current_trick.cards.length > 0) {
+                const ledSuit = gameState.current_trick.cards[0].suit;
+                ledEl.innerHTML = `<span class="trump-${ledSuit.toLowerCase()}">${suitSymbols[ledSuit]}</span>`;
+            } else {
+                ledEl.textContent = '—';
+            }
+            
+            // Current player
+            document.getElementById('currentPlayer').textContent = gameState.current_player || '—';
+            
+            // Trick number
+            document.getElementById('trickNum').textContent = gameState.trick_history.length + 1;
+            
+            // Scores
+            document.getElementById('nsScore').textContent = gameState.tricks_won.NS;
+            document.getElementById('ewScore').textContent = gameState.tricks_won.EW;
+            
+            // Hands
+            ['NORTH', 'SOUTH', 'EAST', 'WEST'].forEach(player => {
+                const handEl = document.getElementById(player.toLowerCase() + 'Hand');
+                const nameEl = document.getElementById(player.toLowerCase() + 'Name');
+                
+                const cards = gameState.hands[player].map(c => ({
+                    rank: c.symbol.slice(0, -1),
+                    suit: c.suit,
+                    symbol: c.symbol,
+                    index: c.index
+                }));
+                
+                const sorted = sortCards(cards);
+                handEl.innerHTML = sorted.map((c, i) => {
+                    const isPlayed = playedCards.has(c.index);
+                    const html = renderMiniCard(c, isPlayed);
+                    return html.replace('class="mini-card', `class="mini-card" style="z-index: ${i}`);
+                }).join('');
+                
+                // Highlight current player
+                nameEl.classList.toggle('current', gameState.current_player === player);
+            });
+            
+            // Current trick
+            const trickEl = document.getElementById('trickCards');
+            const players = ['NORTH', 'EAST', 'SOUTH', 'WEST'];
+            
+            if (gameState.current_trick && gameState.current_trick.cards.length > 0) {
+                const leaderIdx = players.indexOf(gameState.current_trick.leader);
+                const trickOrder = [...players.slice(leaderIdx), ...players.slice(0, leaderIdx)];
+                
+                trickEl.innerHTML = trickOrder.map((p, i) => {
+                    const cardData = gameState.current_trick.cards.find(c => c.player === p);
+                    return renderTrickCard(cardData, p, i === 0);
+                }).join('');
+            } else {
+                trickEl.innerHTML = players.map(p => renderTrickCard(null, p, false)).join('');
+            }
+            
+            // Button state
+            document.getElementById('btnNext').disabled = gameState.is_complete;
+            
+            // Winner overlay
+            if (gameState.is_complete) {
+                document.getElementById('winnerOverlay').classList.remove('hidden');
+                document.getElementById('winnerText').textContent = `🏆 ${gameState.winner} Wins!`;
+                document.getElementById('finalScore').textContent = 
+                    `North-South: ${gameState.tricks_won.NS} — East-West: ${gameState.tricks_won.EW}`;
+            }
+        }
+        
+        function addLog(message, isTrickComplete = false) {
+            const log = document.getElementById('playLog');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry' + (isTrickComplete ? ' trick-complete' : '');
+            entry.innerHTML = `<span class="step-num">[${stepCount}]</span> ${message}`;
+            log.insertBefore(entry, log.firstChild);
+        }
+        
+        function checkRules(prevState, action) {
+            // Validate that the action follows the rules
+            const rulesEl = document.getElementById('rulesCheck');
+            
+            if (!prevState || !action) {
+                rulesEl.className = 'rules-check valid';
+                rulesEl.textContent = '✓ Game started. Click "Next Card" to step through.';
+                return;
+            }
+            
+            const player = action.player;
+            const card = parseCard(action.card);
+            const hand = prevState.hands[player];
+            
+            // Check 1: Card was in hand
+            const hadCard = hand.some(c => c.symbol === action.card);
+            if (!hadCard) {
+                rulesEl.className = 'rules-check invalid';
+                rulesEl.textContent = `✗ ERROR: ${player} played ${action.card} but didn't have it!`;
+                return;
+            }
+            
+            // Check 2: If not leading, must follow suit if possible
+            if (prevState.current_trick && prevState.current_trick.cards.length > 0) {
+                const ledSuit = prevState.current_trick.cards[0].suit;
+                const hasSuit = hand.some(c => c.suit === ledSuit);
+                
+                if (hasSuit && card.suit !== ledSuit) {
+                    rulesEl.className = 'rules-check invalid';
+                    rulesEl.textContent = `✗ RULE VIOLATION: ${player} didn't follow ${suitSymbols[ledSuit]} but has cards in that suit!`;
+                    return;
+                }
+                
+                if (!hasSuit) {
+                    rulesEl.className = 'rules-check valid';
+                    rulesEl.textContent = `✓ ${player} is void in ${suitSymbols[ledSuit]}, can play any card.`;
+                    return;
+                }
+                
+                rulesEl.className = 'rules-check valid';
+                rulesEl.textContent = `✓ ${player} correctly followed suit (${suitSymbols[ledSuit]}).`;
+            } else {
+                rulesEl.className = 'rules-check valid';
+                rulesEl.textContent = `✓ ${player} leads the trick with ${action.card}.`;
+            }
+        }
+        
+        async function newGame() {
+            stepCount = 0;
+            playedCards.clear();
+            document.getElementById('winnerOverlay').classList.add('hidden');
+            document.getElementById('playLog').innerHTML = '';
+            
+            const response = await fetch('/api/new_game', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ seed: Math.floor(Math.random() * 1000000) })
+            });
+            
+            gameState = await response.json();
+            gameId = gameState.game_id;
+            
+            addLog(`Game started. Trump: ${suitSymbols[gameState.trump_suit]} (chosen by ${gameState.trump_selector})`);
+            checkRules(null, null);
+            updateDisplay();
+        }
+        
+        async function nextStep() {
+            if (!gameId || gameState.is_complete) return;
+            
+            const prevState = JSON.parse(JSON.stringify(gameState));
+            const prevTrickCount = gameState.trick_history.length;
+            
+            const response = await fetch('/api/play_random', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ game_id: gameId })
+            });
+            
+            gameState = await response.json();
+            stepCount++;
+            
+            // Find what card was just played
+            let playedCard = null;
+            let playedBy = null;
+            
+            if (gameState.current_trick && gameState.current_trick.cards.length > 0) {
+                const lastCard = gameState.current_trick.cards[gameState.current_trick.cards.length - 1];
+                playedCard = lastCard.card;
+                playedBy = lastCard.player;
+            } else if (gameState.trick_history.length > prevTrickCount) {
+                // Trick just completed
+                const lastTrick = gameState.trick_history[gameState.trick_history.length - 1];
+                const lastCard = lastTrick.cards[lastTrick.cards.length - 1];
+                playedCard = lastCard.card;
+                playedBy = lastCard.player;
+            }
+            
+            if (playedCard) {
+                // Find card index and mark as played
+                const cardData = prevState.hands[playedBy].find(c => c.symbol === playedCard);
+                if (cardData) playedCards.add(cardData.index);
+                
+                checkRules(prevState, { player: playedBy, card: playedCard });
+                
+                // Log the action
+                addLog(`${playedBy} plays ${playedCard}`);
+            }
+            
+            // Check if trick completed
+            if (gameState.trick_history.length > prevTrickCount) {
+                const lastTrick = gameState.trick_history[gameState.trick_history.length - 1];
+                addLog(`<span class="winner">→ ${lastTrick.winner} wins trick #${gameState.trick_history.length}</span>`, true);
+            }
+            
+            updateDisplay();
+        }
+        
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowRight') {
+                e.preventDefault();
+                nextStep();
+            }
+            if (e.code === 'KeyN') {
+                newGame();
+            }
+        });
+        
+        // Start with a new game
+        newGame();
+    </script>
+</body>
+</html>
